@@ -1,3 +1,4 @@
+const { logError } = require('../src/utils/logger');
 const { getPool } = require('../src/config/database');
 const { validateEstimateQuery } = require('../src/utils/validation');
 const { buildEstimate } = require('../src/services/fareService');
@@ -26,7 +27,7 @@ module.exports = async (req, res) => {
       rideType, period, prices });
     res.status(200).json(result);
   } catch (err) {
-    console.error('estimate error:', err.message);
+    logError('estimate', err);
     res.status(500).json({ success: false, error: 'Server error. Please try again later.' });
   }
 };

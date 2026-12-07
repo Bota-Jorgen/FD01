@@ -3,14 +3,20 @@ const fs = require('fs');
 const path = require('path');
 const mysql = require('mysql2/promise');
 require('dotenv').config();
+const { getConnectionConfig, describeTarget, explainError } = require('../src/config/dbConfig');
 
 (async () => {
-  const conn = await mysql.createConnection({
-    uri: process.env.DATABASE_URL, multipleStatements: true,
-    ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } });
-  for (const f of ['schema.sql', 'seed.sql']) {
-    await conn.query(fs.readFileSync(path.join(__dirname, f), 'utf8'));
-    console.log('Executed', f);
-  }
-  await conn.end();
-})().catch((e) => { console.error('db init failed:', e.message); process.exit(1); });
+  const cfg = getConnectionConfig();
+  console.log('Connecting to', describeTarget(cfg));
+  const conn = await mysql.createConnection({ ...cfg, multipleStatements: true, connectTimeout: 10000 });
+  try {
+    for (const f of ['schema.sql', 'seed.sql']) {
+      await conn.query(fs.readFileSync(path.join(__dirname, f), 'utf8'));
+      console.log('Executed', f);
+    }
+  } finally { await conn.end(); }
+  console.log('Database initialised.');
+})().catch((e) => {
+  console.error('db init failed:', e.code ? explainError(e) : e.message);
+  process.exit(1);
+});

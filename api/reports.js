@@ -1,3 +1,4 @@
+const { logError } = require('../src/utils/logger');
 const { getPool } = require('../src/config/database');
 const { validateReport } = require('../src/utils/validation');
 const { checkReportLimit } = require('../src/utils/rateLimit');
@@ -21,7 +22,7 @@ module.exports = async (req, res) => {
       [origin, destination, Math.round(price), rideType, period]);
     res.status(201).json({ success: true, id: result.insertId, message: 'Report saved. Thank you!' });
   } catch (err) {
-    console.error('reports error:', err.message);
+    logError('reports', err);
     res.status(500).json({ success: false, error: 'Server error. Please try again later.' });
   }
 };

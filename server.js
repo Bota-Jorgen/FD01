@@ -5,6 +5,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { URL } = require('url');
+const { logError } = require('./src/utils/logger');
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
 
@@ -20,7 +21,12 @@ http.createServer((req, res) => {
       try { req.body = body ? JSON.parse(body) : {}; } catch { req.body = {}; }
       res.status = (c) => { res.statusCode = c; return res; };
       res.json = (o) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(o)); };
-      require(file)(req, res);
+      try { Promise.resolve(require(file)(req, res)).catch(fail); } catch (e) { fail(e); }
+      function fail(e) {
+        logError('api', e);
+        res.statusCode = 500; res.setHeader('Content-Type', 'application/json');
+        res.end('{"success":false,"error":"Server error. Please try again later."}');
+      }
     });
     return;
   }

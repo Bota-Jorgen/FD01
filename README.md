@@ -29,17 +29,39 @@ server.js       local dev server (no Vercel CLI needed)
 ```
 npm install
 copy .env.example .env      (then edit .env with your TiDB DATABASE_URL)
+npm run db:test             (checks the connection; prints errors without credentials)
 npm run db:init             (creates tables + demo data)
 npm test
 npm start                   (http://localhost:3000)
 ```
+
+### DATABASE_URL format
+`mysql://USER:PASSWORD@HOST:4000/DATABASE`. `src/config/dbConfig.js` parses it into explicit `host/port/user/password/database` options and enables TLS (1.2+, certificate verified) for every non-local host. Special characters in the user name, password or database name must be URL-encoded (`@`=`%40`, `:`=`%3A`, `/`=`%2F`, `#`=`%23`, `?`=`%3F`). Query parameters on the URL are ignored. The app pool (`database.js`), `db:init` and `db:test` all use this same parser. The database name must already exist: use the one TiDB gives you (often `test`) or create one in the TiDB SQL editor (`CREATE DATABASE taxip;`).
+
+## Git identity (before you commit or push)
+This repository has **no identity configured** on purpose, so `git commit` will ask for one. Use your own GitHub name and email (GitHub Settings → Emails shows a private `ID+username@users.noreply.github.com` address if you prefer not to expose your real one):
+```
+git config user.name "Your Name"
+git config user.email "your-email-or-noreply@example.com"
+```
+(Use `--global` to set it for every repository.) The six original commits and the merge were authored as the placeholder `TaxiP Student <student@example.com>`. Rewriting them is optional and **only safe before the first push**, because it changes commit hashes. In Git Bash:
+```
+git filter-branch -f --env-filter 'if [ "$GIT_AUTHOR_EMAIL" = "student@example.com" ]; then export GIT_AUTHOR_NAME="Your Name" GIT_AUTHOR_EMAIL="your-email@example.com"; fi; if [ "$GIT_COMMITTER_EMAIL" = "student@example.com" ]; then export GIT_COMMITTER_NAME="Your Name" GIT_COMMITTER_EMAIL="your-email@example.com"; fi' -- --all
+```
+You may also keep the history as is.
+
+## Logging
+Server logs use `logError()` in `src/utils/logger.js`: only a label and a sanitised error code (e.g. `places error: code=ECONNREFUSED`), never `err.message`, stack, URL, user or password. `tests/logging.test.js` guards this.
+
+## Testing
+`npm test` runs 30 tests (Node built-in runner): business logic, validation, rate limiting, DB-URL parsing, and the three API handlers against a *fake* database. They do not prove a live TiDB connection works; run `npm run db:test` for that.
 
 ## Database
 `db/schema.sql` creates `places` and `fare_reports` with PK, FK, NOT NULL, CHECK (price 100–10000, origin<>destination, ride type, period) and a composite index. `db/seed.sql` holds 11 places and 36 **demonstration** reports (invented, not real fares); it is re-runnable (`INSERT IGNORE` on fixed ids).
 
 ## Deployment on Vercel
 1. TiDB Cloud → create a **Starter** cluster → *Connect* → choose "General"/Node.js, copy host, port 4000, user, password, database. Build `DATABASE_URL=mysql://USER:PASSWORD@HOST:4000/DATABASE`.
-2. Run `npm run db:init` locally with that URL in `.env` (initialises production DB).
+2. Put that URL in `.env`, run `npm run db:test`, then `npm run db:init` (initialises the production DB).
 3. Push the repo to GitHub (public).
 4. Vercel → *Add New Project* → import the repo (no build command; `vercel.json` sets output to `public`).
 5. Project → *Settings → Environment Variables* → add `DATABASE_URL`, ticking **Production**, **Preview** (and Development).
@@ -56,7 +78,7 @@ npm start                   (http://localhost:3000)
 Estimate form, community median (≥3 reports in 90 days), fallback formulas with clear ESTIMATION label, ±10% range, night multiplier ×1.2 (branch `feature/night-fares`), report form with auto-refresh, validation, prepared statements, rate limiting, automated tests.
 
 ## Known limitations
-- Not yet tested against a live TiDB instance (no network in the build environment).
+- Not yet tested against a live TiDB instance (no network in the build environment); use `npm run db:test`. The mysql2 options follow the published TiDB Cloud Node.js guides but were not run against an installed mysql2 here.
 - Rate limit is in memory per serverless instance, so it is a practical, not absolute, protection.
 - Seed data is demonstration data. Route matching is directional (A→B only).
 - No admin interface or authentication.

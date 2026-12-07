@@ -1,3 +1,4 @@
+const { logError } = require('../src/utils/logger');
 const { getPool } = require('../src/config/database');
 
 module.exports = async (req, res) => {
@@ -6,7 +7,7 @@ module.exports = async (req, res) => {
     const [rows] = await getPool().execute('SELECT id, name, neighbourhood FROM places ORDER BY name');
     res.status(200).json({ success: true, places: rows });
   } catch (err) {
-    console.error('places error:', err.message);
+    logError('places', err);
     res.status(500).json({ success: false, error: 'Server error. Please try again later.' });
   }
 };
