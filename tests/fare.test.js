@@ -69,4 +69,8 @@ test('rate limiter blocks duplicates and bursts', () => {
   assert.ok(checkReportLimit('ip2', 'f5', t).ok);
   assert.strictEqual(checkReportLimit('ip2', 'f6', t).ok, false);
 });
-test('night multiplier (added on feature/night-fares)', { todo: true }, () => {});
+test('night multiplier: day price x 1.2 then rounded to 50', () => {
+  assert.strictEqual(fallbackPrice(4, 'course', 'night'), 3600);
+  assert.strictEqual(fallbackPrice(2, 'place', 'night'), 350);
+  assert.strictEqual(fallbackPrice(2, 'place', 'day'), 300);
+});
