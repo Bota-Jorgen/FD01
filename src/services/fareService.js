@@ -3,6 +3,7 @@ const { haversine } = require('../utils/distance');
 const { median } = require('../utils/median');
 
 const MIN_REPORTS = 3;
+const NIGHT_MULTIPLIER = 1.2;
 
 function roundTo50(price) {
   return Math.round(price / 50) * 50;
@@ -15,7 +16,8 @@ function fallbackDayPrice(distanceKm, rideType) {
 }
 
 function fallbackPrice(distanceKm, rideType, period) {
-  return roundTo50(fallbackDayPrice(distanceKm, rideType));
+  const day = fallbackDayPrice(distanceKm, rideType);
+  return roundTo50(period === 'night' ? day * NIGHT_MULTIPLIER : day);
 }
 
 // prices = array of reported prices for the matching route/type/period (last 90 days)
