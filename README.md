@@ -24,8 +24,8 @@ src/services/   fareService.js (median, fallback, rounding, night)
 src/utils/      distance.js, median.js, validation.js, rateLimit.js
 db/             schema.sql, seed.sql, init.js
 tests/          fare.test.js
-docs/           PROJECT\_ANALYSIS.md, DEFENSE\_NOTES.md
-server.js       local dev server (no Vercel CLI needed)
+docs/           PROJECT_ANALYSIS.md, DEFENSE_NOTES.md
+local-server.js local dev server for `npm start` only (not used by Vercel)
 ```
 
 ## Local setup (Windows CMD)
@@ -80,6 +80,8 @@ Server logs use `logError()` in `src/utils/logger.js`: only a label and a saniti
 4. Vercel → *Add New Project* → import the repo (no build command; `vercel.json` sets output to `public`).
 5. Project → *Settings → Environment Variables* → add `DATABASE\_URL`, ticking **Production**, **Preview** (and Development).
 6. Deploy (or push to `main`). Test: open `/api/places`, then the site.
+
+**Do not name any file `server.js` (or `src/server.js`).** Vercel detects it as a Node server entrypoint and runs it instead of the `api/` functions. The local server is `local-server.js` for this reason (`tests/deploy.test.js` guards it). If a deploy log says "Using server.js as the root entrypoint" or the API logs `MODULE_NOT_FOUND`, this is the cause.
 
 ## API
 

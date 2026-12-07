@@ -1,4 +1,5 @@
-// Local development server (Windows friendly, no Vercel CLI needed).
+// LOCAL DEVELOPMENT ONLY (npm start). Deliberately NOT named server.js: Vercel turns a root server.js
+// into the whole app's function and ignores api/. On Vercel, api/*.js run as native functions.
 // In production Vercel serves /public and runs the files in /api itself.
 require('dotenv').config();
 const http = require('http');

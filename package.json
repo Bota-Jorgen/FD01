@@ -2,9 +2,8 @@
   "name": "taxip",
   "version": "1.0.0",
   "description": "TaxiP - Yaounde taxi fare recommendation platform",
-  "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node local-server.js",
     "test": "node --test",
     "db:init": "node db/init.js",
     "db:test": "node db/check-connection.js"
