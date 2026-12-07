@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TaxiP — Know the fair taxi fare in Yaoundé</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="nav">
+    <a class="brand" href="#top"><span class="dot"></span>TaxiP</a>
+    <nav><a href="#estimate">Get a price</a><a href="#report">Report a fare</a><a href="#about">How it works</a></nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <h1>Know the fair fare before you negotiate.</h1>
+      <p>Prices paid by other passengers in Yaoundé, summarised in one number.</p>
+    </section>
+
+    <section class="panel" id="estimate">
+      <form id="estimate-form" novalidate>
+        <div class="grid">
+          <label>From<select id="from" required><option value="">Loading…</option></select></label>
+          <label>To<select id="to" required><option value="">Loading…</option></select></label>
+          <fieldset><legend>Ride</legend>
+            <label class="chip"><input type="radio" name="type" value="place" checked><span>Shared seat (Place)</span></label>
+            <label class="chip"><input type="radio" name="type" value="course"><span>Private taxi (Course)</span></label>
+          </fieldset>
+          <fieldset><legend>Time</legend>
+            <label class="chip"><input type="radio" name="period" value="day" checked><span>Day</span></label>
+            <label class="chip"><input type="radio" name="period" value="night"><span>Night</span></label>
+          </fieldset>
+        </div>
+        <button type="submit" id="estimate-btn" class="primary">Get price</button>
+      </form>
+      <p id="estimate-error" class="msg error" role="alert" hidden></p>
+      <div id="loading" class="loading" hidden>Calculating…</div>
+
+      <article id="result" class="meter" hidden aria-live="polite">
+        <p id="r-route" class="route"></p>
+        <p class="price"><span id="r-price"></span> <small>FCFA</small></p>
+        <p id="r-range" class="range"></p>
+        <p id="r-badge" class="badge"></p>
+        <dl>
+          <div><dt>Distance</dt><dd id="r-distance"></dd></div>
+          <div><dt>Reports (90 days)</dt><dd id="r-count"></dd></div>
+        </dl>
+      </article>
+    </section>
+
+    <section class="panel" id="report" hidden>
+      <h2>Help the next passenger</h2>
+      <form id="report-form" class="inline" novalidate>
+        <label for="paid">I paid</label>
+        <input id="paid" type="number" inputmode="numeric" min="100" max="10000" step="50" placeholder="400" required>
+        <span>FCFA</span>
+        <button type="submit" id="report-btn" class="primary">Send report</button>
+      </form>
+      <p id="report-msg" class="msg" role="status" hidden></p>
+    </section>
+
+    <section class="panel plain" id="about">
+      <h2>How the price is chosen</h2>
+      <p>With three or more reports for the same route, ride type and time of day in the last 90 days, TaxiP shows the <strong>median</strong> price. With fewer, it shows a distance-based estimate and says so clearly.</p>
+    </section>
+  </main>
+  <footer>TaxiP — student project. Fares are guidance for negotiation, not fixed prices.</footer>
+  <script src="js/app.js"></script>
+</body>
+</html>
