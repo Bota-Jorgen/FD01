@@ -49,8 +49,8 @@ test('API handlers do not log secrets when the database fails', async () => {
   assert.ok(!out.includes('db.internal'));
   assert.match(out, /places error: code=ECONNREFUSED/);
 });
-test('source guard: no console call prints an error message in api/ or server.js', () => {
-  const files = [...fs.readdirSync(path.join(root, 'api')).map((f) => path.join('api', f)), 'server.js'];
+test('source guard: no console call prints an error message in api/ or local-server.js', () => {
+  const files = [...fs.readdirSync(path.join(root, 'api')).map((f) => path.join('api', f)), 'local-server.js'];
   for (const f of files) {
     const src = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(!/console\.\w+\([^;]*\.(message|stack)/.test(src), f + ' logs an error message/stack');
