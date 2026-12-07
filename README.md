@@ -1,104 +1,378 @@
 # TaxiP — Yaoundé Taxi Fare Recommendation Platform
 
-TaxiP helps passengers in Yaoundé estimate a fair taxi fare before negotiating with a driver.
+**Live application:** <https://fd-01.vercel.app>  
+**GitHub repository:** <https://github.com/Bota-Jorgen/FD01>
 
-**Global objective:** reduce price uncertainty for taxi passengers by turning fares actually paid by other users into one recommended price, and falling back on a transparent distance formula when data is thin.
+TaxiP helps passengers in Yaoundé estimate a reasonable taxi fare before
+negotiating with a driver. It uses recent prices reported by passengers
+and provides a distance-based estimate when there are not enough
+community reports.
 
-**Live URL:** *not deployed yet — add your Vercel URL here after deployment.*
+## 1. Project objective
 
-## Stack
+Taxi fares in Yaoundé are often negotiated before a passenger enters a
+taxi. Newcomers, students and visitors may not know the usual fare for a
+route. TaxiP aims to reduce this uncertainty by presenting a recommended
+fare based on community reports, with a transparent fallback calculation
+when the available data is insufficient.
 
-HTML5 / CSS3 / vanilla JS · Node.js · Vercel serverless functions · TiDB Cloud Starter (MySQL-compatible) · mysql2 · Git/GitHub · Vercel
+## 2. Main features
 
-## Architecture
+- Load available Yaoundé locations from the backend.
+- Select an origin and destination.
+- Choose a shared taxi seat (**Place**) or a private taxi (**Course**).
+- Choose **Day** or **Night**.
+- Request a fare recommendation without reloading the page.
+- Display the recommended fare, available price range, number of reports
+  and recommendation source.
+- Submit a fare that a passenger actually paid.
+- Validate report data before storing it.
+- Automatically refresh the recommendation after a successful report.
+- Use a responsive HTML/CSS interface for desktop and mobile screens.
 
-Browser (`public/`) → `fetch()` → `/api/\*` serverless functions → `src/` logic → TiDB (MySQL). Business rules live in `src/services/fareService.js` as pure functions (easy to test); the `api/` files only validate input, query the DB and return JSON.
+## 3. Technology stack
 
-## Structure
+| Layer               | Technology                    |
+|---------------------|-------------------------------|
+| Frontend            | HTML5, CSS3, JavaScript       |
+| Backend             | Node.js                       |
+| API hosting         | Vercel serverless functions   |
+| Database            | TiDB Cloud (MySQL-compatible) |
+| Database driver     | `mysql2`                      |
+| Local configuration | `dotenv` and `.env`           |
+| Version control     | Git and GitHub                |
 
-```
-api/            places.js, estimate.js, reports.js   (Vercel functions)
-public/         index.html, css/style.css, js/app.js
-src/config/     database.js (pool from DATABASE\_URL)
-src/services/   fareService.js (median, fallback, rounding, night)
-src/utils/      distance.js, median.js, validation.js, rateLimit.js
-db/             schema.sql, seed.sql, init.js
-tests/          fare.test.js
-docs/           PROJECT_ANALYSIS.md, DEFENSE_NOTES.md
-local-server.js local dev server for `npm start` only (not used by Vercel)
-```
+## 4. Fare recommendation rules
 
-## Local setup (Windows CMD)
+A report is matched using the origin, destination, ride type and period.
+Only reports from the previous 90 days are considered.
 
-```
-npm install
-copy .env.example .env      (then edit .env with your TiDB DATABASE\_URL)
-npm run db:test             (checks the connection; prints errors without credentials)
-npm run db:init             (creates tables + demo data)
-npm test
-npm start                   (http://localhost:4000)
-```
+### Community recommendation
 
-### DATABASE\_URL format
+When at least three matching reports exist, TaxiP calculates the median
+and rounds it to the nearest 50 FCFA.
 
-`mysql://USER:PASSWORD@HOST:4000/DATABASE`. `src/config/dbConfig.js` parses it into explicit `host/port/user/password/database` options and enables TLS (1.2+, certificate verified) for every non-local host. Special characters in the user name, password or database name must be URL-encoded (`@`=`%40`, `:`=`%3A`, `/`=`%2F`, `#`=`%23`, `?`=`%3F`). Query parameters on the URL are ignored. The app pool (`database.js`), `db:init` and `db:test` all use this same parser. The database name must already exist: use the one TiDB gives you (often `test`) or create one in the TiDB SQL editor (`CREATE DATABASE taxip;`).
-
-## Git identity (before you commit or push)
-
-This repository has **no identity configured** on purpose, so `git commit` will ask for one. Use your own GitHub name and email (GitHub Settings → Emails shows a private `ID+username@users.noreply.github.com` address if you prefer not to expose your real one):
-
-```
-git config user.name "Your Name"
-git config user.email "your-email-or-noreply@example.com"
-```
-
-(Use `--global` to set it for every repository.) The six original commits and the merge were authored as the placeholder `TaxiP Student <student@example.com>`. Rewriting them is optional and **only safe before the first push**, because it changes commit hashes. In Git Bash:
-
-```
-git filter-branch -f --env-filter 'if \[ "$GIT\_AUTHOR\_EMAIL" = "student@example.com" ]; then export GIT\_AUTHOR\_NAME="Your Name" GIT\_AUTHOR\_EMAIL="your-email@example.com"; fi; if \[ "$GIT\_COMMITTER\_EMAIL" = "student@example.com" ]; then export GIT\_COMMITTER\_NAME="Your Name" GIT\_COMMITTER\_EMAIL="your-email@example.com"; fi' -- --all
+``` text
+recommendedPrice = roundTo50(median(reportPrices))
 ```
 
-You may also keep the history as is.
+The result is labelled **community** and includes the minimum and
+maximum reported prices.
 
-## Logging
+### Fallback estimation
 
-Server logs use `logError()` in `src/utils/logger.js`: only a label and a sanitised error code (e.g. `places error: code=ECONNREFUSED`), never `err.message`, stack, URL, user or password. `tests/logging.test.js` guards this.
+When fewer than three matching reports exist, TaxiP calculates the
+straight-line distance between the two locations using the Haversine
+formula.
 
-## Testing
+``` text
+a = sin²(Δφ / 2) + cos(φ1) × cos(φ2) × sin²(Δλ / 2)
+```
 
-`npm test` runs 30 tests (Node built-in runner): business logic, validation, rate limiting, DB-URL parsing, and the three API handlers against a *fake* database. They do not prove a live TiDB connection works; run `npm run db:test` for that.
+``` text
+c = 2 × atan2(√a, √(1 − a))
+d = 6371 × c
+```
 
-## Database
+Here, (d) is the distance in kilometres and 6371 km is the approximate
+radius of the Earth.
 
-`db/schema.sql` creates `places` and `fare\_reports` with PK, FK, NOT NULL, CHECK (price 100–10000, origin<>destination, ride type, period) and a composite index. `db/seed.sql` holds 11 places and 36 **demonstration** reports (invented, not real fares); it is re-runnable (`INSERT IGNORE` on fixed ids).
+For a shared seat (**Place**):
 
-## Deployment on Vercel
+``` text
+Place = 300 + 50 × max(0, distanceKm − 3)
+```
 
-1. TiDB Cloud → create a **Starter** cluster → *Connect* → choose "General"/Node.js, copy host, port 4000, user, password, database. Build `DATABASE\_URL=mysql://USER:PASSWORD@HOST:4000/DATABASE`.
-2. Put that URL in `.env`, run `npm run db:test`, then `npm run db:init` (initialises the production DB).
-3. Push the repo to GitHub (public).
-4. Vercel → *Add New Project* → import the repo (no build command; `vercel.json` sets output to `public`).
-5. Project → *Settings → Environment Variables* → add `DATABASE\_URL`, ticking **Production**, **Preview** (and Development).
-6. Deploy (or push to `main`). Test: open `/api/places`, then the site.
+For a private ride (**Course**):
 
-**Do not name any file `server.js` (or `src/server.js`).** Vercel detects it as a Node server entrypoint and runs it instead of the `api/` functions. The local server is `local-server.js` for this reason (`tests/deploy.test.js` guards it). If a deploy log says "Using server.js as the root entrypoint" or the API logs `MODULE_NOT_FOUND`, this is the cause.
+``` text
+Course = 2000 + 250 × distanceKm
+```
 
-## API
+For night travel, the calculated fare is multiplied by 1.2. The final
+amount is rounded to the nearest 50 FCFA.
 
-|Method|Path|Notes|
-|-|-|-|
-|GET|`/api/places`|`{success, places:\[{id,name,neighbourhood}]}`|
-|GET|`/api/estimate?from=1\&to=2\&type=place\&period=day`|200 result, 400 on invalid input|
-|POST|`/api/reports`|JSON `{origin,destination,price,rideType,period}` → 201, 400 invalid, 429 rate limited|
+Fallback results are labelled **estimation** and display an approximate
+range of ±10%.
 
-## Features working
+## 5. Database
 
-Estimate form, community median (≥3 reports in 90 days), fallback formulas with clear ESTIMATION label, ±10% range, night multiplier ×1.2 (branch `feature/night-fares`), report form with auto-refresh, validation, prepared statements, rate limiting, automated tests.
+TaxiP uses a TiDB Cloud database named `taxip`.
 
-## Known limitations
+### `places`
 
-* Not yet tested against a live TiDB instance (no network in the build environment); use `npm run db:test`. The mysql2 options follow the published TiDB Cloud Node.js guides but were not run against an installed mysql2 here.
-* Rate limit is in memory per serverless instance, so it is a practical, not absolute, protection.
-* Seed data is demonstration data. Route matching is directional (A→B only).
-* No admin interface or authentication.
+Stores the locations used by the application:
 
+- `id` — primary key
+- `name` — location name
+- `neighbourhood` — neighbourhood
+- `latitude` — latitude
+- `longitude` — longitude
+
+### `fare_reports`
+
+Stores prices reported by passengers:
+
+- `id` — primary key
+- `origin` — foreign key referencing `places.id`
+- `destination` — foreign key referencing `places.id`
+- `price` — reported price in FCFA
+- `ride_type` — `place` or `course`
+- `period` — `day` or `night`
+- `report_date` — report date
+
+The schema applies database constraints for valid prices (100–10,000
+FCFA), different origin and destination, valid ride types and valid
+periods. The seed data contains 11 Yaoundé locations and 36
+demonstration reports. Demonstration reports are sample data, not
+verified market prices.
+
+## 6. Application architecture
+
+The browser loads the frontend from `public/`. JavaScript uses `fetch()`
+to call the API endpoints in `api/`. The API handlers validate requests,
+use the shared database connection in `src/config/database.js`, apply
+business logic from `src/services/` and return JSON.
+
+``` text
+Browser
+  |
+  v
+public/ (HTML, CSS, JavaScript)
+  |
+  | fetch()
+  v
+api/ (Vercel serverless API functions)
+  |
+  v
+src/config/database.js
+  |
+  v
+src/config/dbConfig.js
+  |
+  v
+TiDB Cloud (MySQL-compatible)
+```
+
+### Important project files
+
+``` text
+api/
+  places.js          GET available locations
+  estimate.js        GET fare recommendation
+  reports.js         POST a fare report
+
+public/
+  index.html
+  css/
+  js/
+
+src/
+  config/
+    database.js      Reusable MySQL connection pool
+    dbConfig.js      Parses DATABASE_URL and configures TLS
+  services/
+    fareService.js   Median, fallback, rounding and night rules
+  utils/
+    distance.js
+    median.js
+    validation.js
+    rateLimit.js
+    logger.js
+
+db/
+  schema.sql
+  seed.sql
+  init.js
+  check-connection.js
+
+tests/
+docs/
+local-server.js      Local development server only
+vercel.json          Vercel deployment configuration
+.env.example         Safe environment-variable template
+```
+
+The local server is named `local-server.js` rather than `server.js` so
+that Vercel can deploy the files in `api/` as serverless functions.
+
+## 7. API endpoints
+
+| Method | Endpoint                                          | Purpose                                                     |
+|--------|---------------------------------------------------|-------------------------------------------------------------|
+| GET    | `/api/places`                                     | Returns available places from the database.                 |
+| GET    | `/api/estimate?from=1&to=2&type=place&period=day` | Calculates a community recommendation or fallback estimate. |
+| POST   | `/api/reports`                                    | Validates and saves a passenger fare report.                |
+
+### Example report request
+
+``` json
+{
+  "origin": 1,
+  "destination": 2,
+  "price": 500,
+  "rideType": "place",
+  "period": "day"
+}
+```
+
+Successful report creation returns HTTP `201`. Invalid input returns
+HTTP `400`; rate-limited submissions return HTTP `429`.
+
+## 8. Run the project locally (Windows PowerShell)
+
+### Requirements
+
+- Node.js 18 or later
+- npm
+- A TiDB Cloud cluster or another compatible MySQL database
+- Git
+
+### Installation
+
+Clone the repository and enter the project folder:
+
+``` powershell
+git clone https://github.com/Bota-Jorgen/FD01.git
+cd FD01
+npm.cmd install
+```
+
+Create the local environment file:
+
+``` powershell
+Copy-Item .env.example .env
+```
+
+Open `.env` and set your own database connection string. For this
+project, the local server is run on port 4000, so make sure the file
+contains `PORT=4000`.
+
+``` env
+DATABASE_URL=mysql://USERNAME:PASSWORD@HOST:4000/taxip
+PORT=4000
+```
+
+Replace the placeholders with your actual TiDB credentials. Do not
+commit the real `.env` file.
+
+If a username or password contains special characters, URL-encode them
+in the connection URL. For example, `@` becomes `%40`, `:` becomes
+`%3A`, `/` becomes `%2F`, `#` becomes `%23`, and `?` becomes `%3F`.
+
+### Check the database and initialise the tables
+
+``` powershell
+npm.cmd run db:test
+npm.cmd run db:init
+```
+
+`db:test` checks the database connection. `db:init` executes
+`db/schema.sql` and `db/seed.sql`.
+
+### Run automated tests
+
+``` powershell
+npm.cmd test
+```
+
+The project test suite was verified locally with 36 passing tests. These
+automated tests cover application logic and API behaviour; they are
+separate from the live production smoke test.
+
+### Start the local application
+
+``` powershell
+npm.cmd start
+```
+
+Open:
+
+``` text
+http://localhost:4000
+```
+
+## 9. Environment variables and security
+
+The application reads the database connection from `DATABASE_URL`.
+
+- Locally, the value is stored in `.env`.
+- On Vercel, it is configured in **Project → Settings → Environment
+  Variables**.
+- The Vercel variable name is `DATABASE_URL`; configure it for the
+  Production and Preview environments.
+- The real `.env` file is excluded by `.gitignore`.
+- `.env.example` contains only placeholders and can be committed.
+
+The connection parser is in `src/config/dbConfig.js`. It extracts the
+host, port, username, password and database name and enables TLS for
+non-local database hosts. The connection pool is created in
+`src/config/database.js`.
+
+Never place database passwords, private connection strings or other
+secrets in GitHub.
+
+## 10. Deployment on Vercel
+
+Production URL: <https://fd-01.vercel.app>
+
+The project is connected to the GitHub repository and deployed on
+Vercel. TiDB Cloud hosts the database.
+
+Deployment configuration:
+
+1.  Push the required project changes to the GitHub repository.
+2.  Vercel retrieves the repository source and installs the Node.js
+    dependencies.
+3.  `vercel.json` configures the static output directory and includes
+    shared `src/` files with the API functions.
+4.  Vercel serves the frontend from `public/` and runs the handlers in
+    `api/` as serverless functions.
+5.  The API reads `DATABASE_URL` from Vercel Environment Variables and
+    connects to TiDB Cloud.
+6.  The browser calls the deployed API using `fetch()`.
+
+To check the deployed places endpoint, open:
+
+<https://fd-01.vercel.app/api/places>
+
+A successful response contains `success: true` and a `places` array.
+
+## 11. Testing and verification
+
+The following checks were performed during development:
+
+- `npm.cmd test` — 36 tests passed locally.
+- `npm.cmd run db:test` — successful connection to TiDB Cloud; the
+  `places` and `fare_reports` tables were found with 11 and 36 rows
+  respectively.
+- `npm.cmd run db:init` — schema and demonstration seed data were
+  initialized.
+- Production smoke test — `/api/places` returned the locations after
+  `DATABASE_URL` was configured in Vercel.
+
+Before a formal demonstration, also test the full production journey:
+request an estimate, submit a valid report, and request the same
+estimate again to confirm that the new report is reflected.
+
+## 12. Known limitations
+
+- Seed reports are demonstration data and should not be treated as
+  verified real-world fares.
+- The application does not currently include user accounts or an
+  administrator dashboard.
+- The in-memory rate limiter is limited to an individual serverless
+  instance; it is not a complete distributed anti-abuse system.
+- Route matching currently treats the direction from origin to
+  destination separately from the reverse direction.
+- Fare recommendations become more representative as genuine passenger
+  reports are collected.
+
+## 13. Project documentation
+
+Additional project documents are available in the `docs/` directory:
+
+- `PROJECT_ANALYSIS.md`
+- `DEFENSE_NOTES.md`
+
+The AI-assisted development record is available in `AI_LOG.md`.
